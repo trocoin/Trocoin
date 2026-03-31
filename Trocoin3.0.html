@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trocoin | Elite Global Banking</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --p: #00ff88; --bg: #050505; --card: #121212; --border: rgba(255, 255, 255, 0.08); --glass: rgba(255, 255, 255, 0.03); }
+        * { margin:0; padding:0; box-sizing:border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); color: white; min-height: 100vh; overflow-x: hidden; }
+        
+        #authScreen { display: flex; align-items: center; justify-content: center; height: 100vh; background: radial-gradient(circle at top right, #00ff8810, transparent); }
+        .auth-card { background: var(--card); padding: 50px 40px; border-radius: 45px; width: 100%; max-width: 420px; border: 1px solid var(--border); text-align: center; }
+        input, select { width: 100%; padding: 18px; margin-bottom: 12px; border-radius: 20px; border: 1px solid var(--border); background: #18181b; color: white; outline: none; font-size: 14px; }
+        .btn { width: 100%; padding: 18px; border-radius: 20px; border: none; font-weight: 800; cursor: pointer; transition: 0.3s; }
+        .btn-p { background: var(--p); color: #000; box-shadow: 0 10px 20px rgba(0,255,136,0.2); }
+
+        #userPanel, #adminPanel { display: none; padding: 30px; max-width: 550px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+
+        .card-premium { 
+            background: linear-gradient(135deg, #1a1a1a 0%, #000 100%); 
+            padding: 35px; border-radius: 40px; border: 1px solid var(--border); 
+            margin: 20px 0; position: relative; overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+        }
+        .balance-val { font-size: 48px; font-weight: 800; letter-spacing: -1px; margin: 10px 0; }
+        .chip { width: 50px; height: 38px; background: linear-gradient(135deg, #ffd700, #b8860b); border-radius: 8px; margin-bottom: 20px; }
+
+        .grid-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 25px 0; }
+        .action-item { background: var(--card); border: 1px solid var(--border); padding: 18px 5px; border-radius: 25px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .action-item:hover { background: var(--glass); transform: translateY(-3px); }
+        .action-item span { font-size: 10px; font-weight: 800; display: block; margin-top: 10px; color: #666; }
+        .icon-circle { width: 45px; height: 45px; background: var(--glass); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto; color: var(--p); font-size: 18px; font-weight: bold; }
+
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:999; align-items:center; justify-content:center; padding:20px; backdrop-filter: blur(20px); }
+        .modal-content { background: #0f0f11; padding: 40px; border-radius: 50px; border: 1px solid var(--border); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; text-align: center; }
+        
+        .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 25px; }
+        .m-btn { background: var(--glass); border: 1px solid var(--border); padding: 12px 5px; border-radius: 18px; cursor: pointer; text-align: center; font-size: 9px; font-weight: 800; color: #555; }
+        .m-btn.active { border-color: var(--p); background: rgba(0,255,136,0.05); color: var(--p); }
+
+        .section-title { font-size: 11px; font-weight: 800; color: #444; margin: 30px 0 15px; text-transform: uppercase; letter-spacing: 2px; }
+        .hist-card, .item-card { background: var(--glass); padding: 22px; border-radius: 28px; margin-bottom: 12px; border: 1px solid var(--border); text-align: left; position: relative; }
+        .status-tag { font-size: 8px; padding: 4px 8px; border-radius: 10px; position: absolute; right: 20px; top: 22px; font-weight: 900; }
+        .hidden { display: none; }
+        
+        .token-box { background: #000; padding: 20px; border-radius: 25px; border: 1px solid var(--p); margin: 20px 0; display: none; }
+        #tokenValue { font-size: 32px; font-weight: 800; color: var(--p); letter-spacing: 5px; }
+        #timerBox { font-size: 10px; color: #ff4d4d; margin-top: 5px; font-weight: 800; }
+
+        #loader { display:none; flex-direction: column; align-items: center; gap: 15px; }
+        .spinner { width: 40px; height: 40px; border: 4px solid var(--glass); border-top-color: var(--p); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="authScreen">
+        <div class="auth-card">
+            <h1 style="color:var(--p); font-size: 38px; font-weight: 900;">Trocoin<span style="color:white">.</span></h1>
+            <p style="font-size: 10px; color:#555; letter-spacing:4px; margin-bottom:40px;">PRIVATE ASSETS MANAGEMENT</p>
+            <input type="email" id="email" placeholder="Email">
+            <input type="password" id="pass" placeholder="Contraseña">
+            <button class="btn btn-p" onclick="acceder()">ENTRAR</button>
+            <button class="btn" style="background:none; color:var(--p); margin-top:10px;" onclick="registrarse()">Crear cuenta</button>
+        </div>
+    </div>
+
+    <div id="userPanel">
+        <div class="header">
+            <div><p style="font-size:10px; color:#555; font-weight: 800;">TITULAR</p><b id="uMail" style="color:var(--p);">...</b></div>
+            <button onclick="salir()" style="background:#ff4d4d1a; color:#ff4d4d; border:none; padding:12px 18px; border-radius:18px; font-weight:800; font-size:10px;">SALIR</button>
+        </div>
+        
+        <div class="card-premium">
+            <div style="display:flex; justify-content:space-between;">
+                <div class="chip"></div>
+                <div style="font-weight:900; font-size:20px; font-style:italic; color:#333;">VISA</div>
+            </div>
+            <p style="font-size:12px; color:#888;">SALDO DISPONIBLE</p>
+            <div class="balance-val">$<span id="uBal">0.00</span></div>
+            <div style="display:flex; justify-content:space-between; margin-top:30px;">
+                <span style="font-size:10px; color:var(--p); font-weight:800;">PLATINUM CLIENT</span>
+                <span style="font-size:10px; color:#444;">12/29</span>
+            </div>
+        </div>
+
+        <div class="grid-actions">
+            <div class="action-item" onclick="abrirR()"><div class="icon-circle">↓</div><span>Retirar</span></div>
+            <div class="action-item" onclick="alert('Indisponible por el momento')"><div class="icon-circle">⇄</div><span>Enviar</span></div>
+            <div class="action-item" onclick="abrirSoporte()"><div class="icon-circle">🎧</div><span>Soporte</span></div>
+            <div class="action-item" onclick="salir()"><div class="icon-circle">✕</div><span>Cerrar</span></div>
+        </div>
+
+        <div class="section-title">Actividad Reciente</div>
+        <div id="uHistory"></div>
+    </div>
+
+    <div id="adminPanel">
+        <div class="header">
+            <div><h2 style="color:var(--p);">Vault Admin</h2><p style="font-size:10px;">CONSOLA MASTER</p></div>
+            <button onclick="salir()" style="background:var(--glass); color:white; border:none; padding:12px; border-radius:15px; font-weight:800;">SALIR</button>
+        </div>
+        <div class="section-title">Solicitudes Pendientes</div>
+        <div id="admRequests"></div>
+        <div class="section-title">Usuarios</div>
+        <div id="admUsers"></div>
+    </div>
+
+    <div id="modalR" class="modal">
+        <div class="modal-content">
+            <div id="formContent">
+                <h2 style="margin-bottom:25px; font-weight: 800;">Retiro de Fondos</h2>
+                <div class="method-grid">
+                    <div class="m-btn active" id="btn-bank" onclick="showF('bank')">🏦 BANCOS</div>
+                    <div class="m-btn" id="btn-remesas" onclick="showF('remesas')">📦 REMESAS</div>
+                    <div class="m-btn" id="btn-crypto" onclick="showF('crypto')">₿ CRYPTO</div>
+                    <div class="m-btn" id="btn-digital" onclick="showF('digital')">📱 APPS</div>
+                    <div class="m-btn" id="btn-phone" onclick="showF('phone')">📞 MÓVIL</div>
+                </div>
+
+                <div id="f-bank">
+                    <select id="b-inst">
+                        <option value="" disabled selected>Seleccione su banco...</option>
+                        <optgroup label="República Dominicana">
+                            <option>Banreservas</option><option>Banco Popular RD</option><option>BHD Leon</option>
+                            <option>Banco Santa Cruz</option><option>Qik Banco Digital</option>
+                        </optgroup>
+                        <optgroup label="Puerto Rico">
+                            <option>Banco Popular PR (ATH)</option><option>FirstBank PR</option><option>Oriental Bank</option>
+                        </optgroup>
+                        <optgroup label="México">
+                            <option>BBVA México</option><option>Santander México</option><option>Banorte</option><option>Citibanamex</option>
+                        </optgroup>
+                        <optgroup label="Colombia">
+                            <option>Bancolombia</option><option>Davivienda</option><option>Banco de Bogotá</option>
+                        </optgroup>
+                        <optgroup label="Perú">
+                            <option>BCP</option><option>Interbank</option><option>BBVA Perú</option><option>Scotiabank Perú</option>
+                        </optgroup>
+                        <optgroup label="Chile">
+                            <option>Banco Estado</option><option>Banco de Chile</option><option>Santander Chile</option>
+                        </optgroup>
+                        <optgroup label="Argentina">
+                            <option>Banco Galicia</option><option>Santander Argentina</option><option>Banco Nación</option>
+                        </optgroup>
+                        <optgroup label="Panamá / Costa Rica / Nicaragua">
+                            <option>Banco General (PA)</option><option>BAC Credomatic</option><option>Banpro (NI)</option><option>BNCR (CR)</option>
+                        </optgroup>
+                        <optgroup label="Estados Unidos">
+                            <option>Chase Bank</option><option>Bank of America</option><option>Wells Fargo</option><option>Citibank</option>
+                        </optgroup>
+                        <optgroup label="España / Suiza / Francia">
+                            <option>Banco Santander</option><option>BBVA España</option><option>UBS Suiza</option><option>Credit Suisse</option><option>BNP Paribas</option>
+                        </optgroup>
+                    </select>
+                    <input type="text" id="b-nombre" placeholder="Nombre del Titular">
+                    <input type="text" id="b-id" placeholder="Cédula / DNI / ID">
+                    <input type="text" id="b-cuenta" placeholder="Número de Cuenta / IBAN">
+                </div>
+
+                <div id="f-remesas" class="hidden">
+                    <select id="r-inst">
+                        <option value="" disabled selected>Seleccione servicio...</option>
+                        <option>Western Union</option><option>Caribe Express</option><option>Ría Money Transfer</option>
+                        <option>MoneyGram</option><option>Vigo Money</option><option>Intermex</option>
+                    </select>
+                    <input type="text" id="r-nombre" placeholder="Nombre Completo del Beneficiario">
+                    <input type="text" id="r-ciudad" placeholder="Ciudad y País de Destino">
+                </div>
+
+                <div id="f-crypto" class="hidden">
+                    <select id="c-red">
+                        <option value="" disabled selected>Seleccione red...</option>
+                        <option>USDT (Red TRC20)</option><option>Bitcoin (Mainnet)</option><option>BNB Smart Chain (BEP20)</option>
+                    </select>
+                    <input type="text" id="c-wallet" placeholder="Dirección de Wallet">
+                </div>
+
+                <div id="f-digital" class="hidden">
+                    <select id="d-app">
+                        <option value="" disabled selected>Seleccione app...</option>
+                        <option>Zelle</option><option>PayPal</option><option>CashApp</option>
+                    </select>
+                    <input type="text" id="d-user" placeholder="Correo o Usuario">
+                </div>
+
+                <div id="f-phone" class="hidden">
+                    <select id="p-app">
+                        <option value="" disabled selected>Seleccione servicio...</option>
+                        <option>Bizum (España)</option><option>ATH Móvil (Puerto Rico)</option><option>Yape (Perú)</option><option>DaviPlata (Colombia)</option>
+                    </select>
+                    <input type="text" id="p-tel" placeholder="Número de teléfono">
+                </div>
+
+                <input type="number" id="rMonto" placeholder="0.00" style="font-size: 22px; font-weight: 800; text-align: center; color: var(--p); margin-top:15px;">
+                
+                <button class="btn" style="background:var(--glass); color:var(--p); margin:10px 0; font-size:12px; border:1px solid var(--border);" onclick="generarToken()">GENERAR TOKEN DE SEGURIDAD</button>
+                <div class="token-box" id="tokenBox">
+                    <div id="tokenValue">000 000</div>
+                    <div id="timerBox">Expira en: <span id="timeLeft">30</span>s</div>
+                </div>
+                <input type="text" id="tokenInput" placeholder="Ingrese el Código" maxlength="6" style="text-align:center; font-weight:800; border-color:var(--p); display:none;">
+
+                <button id="btnConfirmar" class="btn btn-p" onclick="confirmarR()" style="margin-top:10px; display:none;">ENVIAR SOLICITUD</button>
+                <button class="btn" style="background:none; color:#555;" onclick="cerrarR()">Cancelar</button>
+            </div>
+
+            <div id="loader">
+                <div class="spinner"></div>
+                <p style="font-weight: 800; color: var(--p); letter-spacing: 2px;">PROCESANDO...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCorTR2aBr4CHVW6-XHFm5j1D49Q9L2trY",
+            authDomain: "trocoin.firebaseapp.com",
+            databaseURL: "https://trocoin-default-rtdb.firebaseio.com",
+            projectId: "trocoin",
+            appId: "1:779452753053:web:4422be06c5975d9210a074"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const ADMIN_MAIL = "hacklover995@gmail.com";
+        const TELEGRAM_USER = "William07ap";
+
+        function abrirSoporte() {
+            const userEmail = auth.currentUser ? auth.currentUser.email : "desconocido";
+            const mensaje = encodeURIComponent(`Hola, necesito asistencia técnica con mi cuenta de Trocoin Platinum. Mi correo de usuario es: ${userEmail}`);
+            window.open(`https://t.me/${TELEGRAM_USER}?text=${mensaje}`, '_blank');
+        }
+
+        function cargarAdmin() {
+            db.ref('users').on('value', s => {
+                let h = '';
+                Object.entries(s.val() || {}).forEach(([id, u]) => {
+                    if(u.email.toLowerCase() !== ADMIN_MAIL.toLowerCase()) {
+                        h += `<div class="item-card"><b>${u.email}</b><br><span style="color:var(--p); font-size:20px;">$${(u.balance || 0).toLocaleString()}</span><button class="btn btn-p" style="padding:10px; width:auto; font-size:10px; float:right;" onclick="sumarDinero('${id}', ${u.balance || 0})">SUMAR (+)</button></div>`;
+                    }
+                });
+                document.getElementById('admUsers').innerHTML = h;
+            });
+            db.ref('requests').on('value', s => {
+                let h = '';
+                Object.entries(s.val() || {}).forEach(([id, r]) => {
+                    h += `<div class="item-card" style="border-left: 4px solid #ffaa00;">
+                            <b>$${r.monto} - ${r.email}</b><br><small>${r.datos}</small>
+                            <div style="display:flex; gap:10px; margin-top:10px;">
+                                <button class="btn btn-p" style="padding:8px; font-size:10px;" onclick="aprobarPago('${r.uid}', '${r.tid}', '${id}')">APROBAR ✅</button>
+                                <button class="btn" style="background:#ff4d4d1a; color:#ff4d4d; padding:8px; font-size:10px;" onclick="borrarReq('${id}')">BORRAR</button>
+                            </div>
+                          </div>`;
+                });
+                document.getElementById('admRequests').innerHTML = h || 'No hay retiros pendientes.';
+            });
+        }
+
+        async function aprobarPago(uid, tid, rid) {
+            await db.ref('transactions/' + uid + '/' + tid).update({ status: 'COMPLETADO' });
+            await db.ref('requests/' + rid).remove();
+            alert("Pago completado.");
+        }
+
+        function sumarDinero(uid, act) {
+            const m = prompt("Monto:");
+            if(m && !isNaN(m)) {
+                db.ref('users/' + uid).update({ balance: act + parseFloat(m) });
+                db.ref('transactions/' + uid).push({ tipo: 'DEPÓSITO', monto: parseFloat(m), fecha: new Date().toLocaleString(), status: 'COMPLETADO' });
+            }
+        }
+        function borrarReq(id) { if(confirm("¿Eliminar?")) db.ref('requests/' + id).remove(); }
+
+        let tkA = "";
+        let timerInterval;
+
+        function generarToken() {
+            clearInterval(timerInterval);
+            tkA = Math.floor(100000 + Math.random() * 900000).toString();
+            document.getElementById('tokenValue').innerText = tkA.substring(0,3) + " " + tkA.substring(3,6);
+            document.getElementById('tokenBox').style.display = 'block';
+            document.getElementById('tokenInput').style.display = 'block';
+            document.getElementById('btnConfirmar').style.display = 'block';
+            let timeLeft = 30;
+            document.getElementById('timeLeft').innerText = timeLeft;
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timeLeft').innerText = timeLeft;
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    tkA = "";
+                    document.getElementById('tokenValue').innerText = "EXPIRADO";
+                    document.getElementById('btnConfirmar').style.display = 'none';
+                    alert("El token ha expirado.");
+                }
+            }, 1000);
+        }
+
+        function confirmarR() {
+            const m = parseFloat(document.getElementById('rMonto').value);
+            const tk = document.getElementById('tokenInput').value;
+            if(tk !== tkA || tkA === "") { alert("Token incorrecto o expirado"); return; }
+            const u = auth.currentUser;
+
+            db.ref('users/' + u.uid + '/balance').once('value', async s => {
+                const bal = s.val() || 0;
+                if(m <= bal) {
+                    clearInterval(timerInterval);
+                    document.getElementById('formContent').style.display = 'none';
+                    document.getElementById('loader').style.display = 'flex';
+                    await db.ref('users/' + u.uid).update({ balance: bal - m });
+                    const tid = db.ref('transactions/' + u.uid).push().key;
+                    await db.ref('transactions/' + u.uid + '/' + tid).set({ 
+                        tipo: 'RETIRO', monto: m, fecha: new Date().toLocaleString(), status: 'PENDIENTE' 
+                    });
+                    await db.ref('requests').push({ tid, uid: u.uid, email: u.email, monto: m, datos: "Retiro solicitado", fecha: new Date().toLocaleString() });
+                    setTimeout(() => { location.reload(); }, 2000);
+                } else { alert("Saldo insuficiente"); }
+            });
+        }
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                document.getElementById('authScreen').style.display = 'none';
+                if (user.email.toLowerCase() === ADMIN_MAIL.toLowerCase()) {
+                    document.getElementById('adminPanel').style.display = 'block';
+                    cargarAdmin();
+                } else {
+                    document.getElementById('userPanel').style.display = 'block';
+                    document.getElementById('uMail').innerText = user.email.toUpperCase();
+                    db.ref('users/' + user.uid + '/balance').on('value', s => {
+                        document.getElementById('uBal').innerText = (s.val() || 0).toLocaleString('en-US',{minimumFractionDigits:2});
+                    });
+                    db.ref('transactions/' + user.uid).on('value', s => {
+                        let h = '';
+                        if(s.val()){
+                            Object.values(s.val()).reverse().forEach(t => {
+                                const col = t.tipo === 'DEPÓSITO' ? '#00ff88' : (t.status === 'COMPLETADO' ? '#ff4d4d' : '#ffaa00');
+                                h += `<div class="hist-card" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <div><div class="status-tag" style="background:${col}20; color:${col}">${t.status || 'COMPLETADO'}</div><b>${t.tipo}</b><br><small style="color:#444;">${t.fecha}</small></div>
+                                    <b style="color:${col}">${t.tipo==='DEPÓSITO'?'+':'-'}$${t.monto.toLocaleString()}</b>
+                                </div>`;
+                            });
+                        }
+                        document.getElementById('uHistory').innerHTML = h;
+                    });
+                }
+            } else { document.getElementById('authScreen').style.display = 'flex'; }
+        });
+
+        function showF(t) {
+            document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-'+t).classList.add('active');
+            ['bank','remesas','crypto','digital','phone'].forEach(id => document.getElementById('f-'+id).classList.add('hidden'));
+            document.getElementById('f-'+t).classList.remove('hidden');
+        }
+        function abrirR() { document.getElementById('modalR').style.display = 'flex'; }
+        function cerrarR() { document.getElementById('modalR').style.display = 'none'; clearInterval(timerInterval); }
+        async function acceder() {
+            const e = document.getElementById('email').value; const p = document.getElementById('pass').value;
+            try { await auth.signInWithEmailAndPassword(e, p); } catch(x) { alert("Error de acceso"); }
+        }
+        async function registrarse() {
+            const e = document.getElementById('email').value; const p = document.getElementById('pass').value;
+            try { const r = await auth.createUserWithEmailAndPassword(e, p); await db.ref('users/' + r.user.uid).set({ email: e, balance: 0 }); alert("Cuenta creada"); } catch(x) { alert(x.message); }
+        }
+        function salir() { auth.signOut().then(() => location.reload()); }
+    </script>
+</body>
+</html>
